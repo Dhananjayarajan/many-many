@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
+from database import database, article_table, comment_table
+
 from models.articles import UserArticle, UserArticleIn, ArticleComment, ArticleWithComments, ArticleCommentIn
 
 router = APIRouter()
@@ -9,45 +11,45 @@ router = APIRouter()
 async def root():
 	return {"message" : "Hello World!"}
 
-article_table = {}
 
-comment_table={}
 
-def find_article(article_id : int):
-	return article_table.get(article_id)
+async def find_article(article_id : int):
+	query = article_table.select().where(article_table.c.id == article_id) #SELECT * from article_table where id = article_id
+	return await database.fetch_one(query)
 
 @router.post("/posts", response_model=UserArticle, status_code=201)
 async def create_article(article : UserArticleIn):
 	data = article.model_dump()
-	last_record_id=len(article_table)
-	new_post={**data, "id" : last_record_id}
-	article_table[last_record_id] = new_post
-	return new_post
+
+	query = article_table.insert().values(data)
+
+	article_id = await database.execute(query)
+	return {**data, "id" : article_id}
+
 
 @router.get("/posts", response_model=list[UserArticle])
 async def get_all_articles():
-	return list(article_table.values())
+	query = article_table.select()
+	return await database.fetch_all(query)
 
 @router.post("/comment", response_model=ArticleComment, status_code=201)
 async def create_comment(comment : ArticleCommentIn):
-	article = find_article(comment.article_id)
+	article = await find_article(comment.article_id)
 	if not article:
 		raise HTTPException(status_code=404, detail="Article not found")
 	data = comment.model_dump()
-	last_record_id=len(comment_table)
-	new_comment={**data, "id" : last_record_id}
-	comment_table[last_record_id] = new_comment
-	return new_comment
+	query = comment_table.insert().values(data)
+	comment_id = await database.execute(query)
+	return {**data, "id": comment_id}
 
 @router.get("/article/{article_id}/comment", response_model=list[ArticleComment])
 async def get_comment_for_article(article_id : int):
-	return [
-		comment for comment in comment_table.values() if comment["article_id"] == article_id
-	]
+	query = comment_table.select().where(comment_table.c.article_id == article_id)
+	return await database.fetch_all(query)
 
 @router.get("/article/{article_id}", response_model=ArticleWithComments)
 async def get_article_with_comments(article_id : int):
-	article = find_article(article_id)
+	article = await find_article(article_id)
 	if not article:
 		raise HTTPException(status_code=404, detail="Article not found for the given id")
 	return{

@@ -6,6 +6,7 @@ class UserArticleIn(BaseModel):
 
 class UserArticle(UserArticleIn):
 	id:int
+	user_id:int
 
 class ArticleCommentIn(BaseModel):
 	body : str
@@ -13,6 +14,7 @@ class ArticleCommentIn(BaseModel):
 
 class ArticleComment(ArticleCommentIn):
 	id : int
+	user_id:int
 
 class ArticleWithComments(BaseModel):
 	article:UserArticle

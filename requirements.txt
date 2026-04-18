@@ -4,3 +4,9 @@ uvicorn[standard]
 sqlalchemy
 databases[aiosqlite]
 python-dotenv
+python-jose
+python-multipart
+passlib[bcrypt]
+
+#pip uninstall bcrypt -y
+#pip install bcrypt==4.0.1

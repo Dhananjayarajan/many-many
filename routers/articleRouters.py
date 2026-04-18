@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Depends
 
 from database import database, article_table, comment_table
-
+from typing import Annotated
 from models.articles import UserArticle, UserArticleIn, ArticleComment, ArticleWithComments, ArticleCommentIn
+from models.users import User
+from security import get_current_user, oauth2_scheme
 
 router = APIRouter()
 
@@ -18,8 +20,8 @@ async def find_article(article_id : int):
 	return await database.fetch_one(query)
 
 @router.post("/posts", response_model=UserArticle, status_code=201)
-async def create_article(article : UserArticleIn):
-	data = article.model_dump()
+async def create_article(article : UserArticleIn, request:Request, current_user:Annotated[User, Depends(get_current_user)]):
+	data = {**article.model_dump(), "user_id" : current_user.id}
 
 	query = article_table.insert().values(data)
 
@@ -33,11 +35,12 @@ async def get_all_articles():
 	return await database.fetch_all(query)
 
 @router.post("/comment", response_model=ArticleComment, status_code=201)
-async def create_comment(comment : ArticleCommentIn):
+async def create_comment(comment : ArticleCommentIn, request:Request, current_user:Annotated[User, Depends(get_current_user)]):
+
 	article = await find_article(comment.article_id)
 	if not article:
 		raise HTTPException(status_code=404, detail="Article not found")
-	data = comment.model_dump()
+	data = {**comment.model_dump(), "user_id" : current_user.id}
 	query = comment_table.insert().values(data)
 	comment_id = await database.execute(query)
 	return {**data, "id": comment_id}
